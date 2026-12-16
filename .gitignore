@@ -1,0 +1,3 @@
+/target
+# Локальні шляхи для збірки, їх створює tools/clean-paths.ps1
+/.cargo/local.toml

@@ -1,0 +1,9 @@
+# Прапорці збірки, однакові для всіх.
+#
+# Шляхи, які треба вилучати з .exe, на кожному комп'ютері свої, тому вони лежать окремо
+# в local.toml. Його створює tools/clean-paths.ps1, а Git ігнорує. Без нього збірка теж працює.
+include = [{ path = "local.toml", optional = true }]
+
+[target.x86_64-pc-windows-msvc]
+# У .exe потрапляє лише назва файлу .pdb, без шляху до нього.
+rustflags = ["-Clink-arg=/PDBALTPATH:%_PDB%"]
