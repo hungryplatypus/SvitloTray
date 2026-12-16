@@ -2,14 +2,16 @@
 
 mod animation;
 mod app;
-mod autostart;
-mod canvas;
+pub mod autostart;
+pub mod canvas;
 mod flyout;
+pub mod install;
+mod registry;
 mod taskbar_widget;
-mod theme;
+pub mod theme;
 mod tray;
 
-use std::sync::OnceLock;
+use std::{process::ExitCode, sync::OnceLock};
 
 use windows::Win32::{
     Foundation::*,
@@ -26,7 +28,7 @@ use windows::Win32::{
         WindowsAndMessaging::*,
     },
 };
-use windows::core::{HSTRING, w};
+use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::config::Config;
 use app::{App, FetchResult, TIMER_CARD, TIMER_FETCH, TIMER_TICK, with_app, with_card, with_widget};
@@ -50,6 +52,12 @@ const WM_APP_CARD_SELECT: u32 = WM_APP + 11;
 /// Картка догоріла, її вікно можна знищити.
 const WM_APP_CARD_CLOSED: u32 = WM_APP + 12;
 
+/// Програму просять завершитися, наприклад установщик під час оновлення.
+const WM_APP_QUIT: u32 = WM_APP + 13;
+
+/// Клас головного вікна; за ним установщик знаходить запущену програму.
+const MAIN_CLASS: PCWSTR = w!("SvitloTrayMain");
+
 /// Вибір іконки з клавіатури; у крейті windows цієї константи немає.
 const NIN_KEYSELECT: u32 = NIN_SELECT | NINF_KEY;
 
@@ -72,6 +80,19 @@ pub fn run() -> Result<(), String> {
         show_error(None, error);
     }
     result
+}
+
+/// Видаляє встановлену програму; про помилку повідомляє вікном, якщо не `quiet`.
+pub fn uninstall(quiet: bool) -> ExitCode {
+    match install::uninstall(quiet) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            if !quiet {
+                show_error(None, &error);
+            }
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn run_message_loop() -> Result<(), String> {
@@ -109,7 +130,7 @@ fn create_main_window() -> windows::core::Result<HWND> {
         let class = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             hInstance: instance,
-            lpszClassName: w!("SvitloTrayMain"),
+            lpszClassName: MAIN_CLASS,
             ..Default::default()
         };
         RegisterClassW(&class);
@@ -152,8 +173,7 @@ fn open_menu(hwnd: HWND, x: i32, y: i32, kind: MenuKind) {
     with_app(App::end_menu);
     match action {
         Some(Action::Quit) => {
-            app::uninstall();
-            let _ = unsafe { DestroyWindow(hwnd) };
+            quit(hwnd);
             return;
         }
         Some(action) => {
@@ -172,6 +192,12 @@ fn open_menu(hwnd: HWND, x: i32, y: i32, kind: MenuKind) {
     if with_app(|app| app.has_card()) == Some(false) {
         trim_memory();
     }
+}
+
+/// Прибирає іконку, віджет і картку та завершує програму.
+fn quit(hwnd: HWND) {
+    app::uninstall();
+    let _ = unsafe { DestroyWindow(hwnd) };
 }
 
 /// Меню вибору регіону та черги для кнопки на картці.
@@ -196,7 +222,7 @@ fn cursor() -> POINT {
 }
 
 /// Показує вікно з повідомленням про помилку.
-fn show_error(owner: Option<HWND>, message: &str) {
+pub fn show_error(owner: Option<HWND>, message: &str) {
     unsafe { MessageBoxW(owner, &HSTRING::from(message), w!("SvitloTray"), MB_OK | MB_ICONERROR) };
 }
 
@@ -272,6 +298,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             }
             return LRESULT(1);
         }
+        WM_APP_QUIT => quit(hwnd),
+        WM_CLOSE => post(WM_APP_QUIT),
         WM_DESTROY => unsafe { PostQuitMessage(0) },
         _ if TASKBAR_CREATED.get() == Some(&msg) => post(WM_APP_TASKBAR_CREATED),
         _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },

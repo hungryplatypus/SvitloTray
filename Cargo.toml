@@ -5,7 +5,18 @@ edition = "2024"
 description = "Графік відключень електроенергії в системному треї Windows"
 license = "MIT"
 readme = "README.md"
+repository = "https://github.com/hungryplatypus/SvitloTray"
+default-run = "svitlo-tray"
 publish = false
+
+# Збирається через tools/build-release.ps1, бо містить у собі готовий svitlo-tray.exe.
+[[bin]]
+name = "SvitloTray-Setup"
+path = "src/setup/main.rs"
+required-features = ["installer"]
+
+[features]
+installer = []
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
@@ -20,6 +31,8 @@ features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
     "Win32_System_Console",
     "Win32_System_LibraryLoader",
     "Win32_System_Power",

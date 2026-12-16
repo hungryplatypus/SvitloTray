@@ -4,31 +4,31 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod config;
-mod fetcher;
-mod model;
-mod parser;
-mod text;
-mod win32;
-
 use std::process::ExitCode;
 
 use chrono::{Duration, Utc};
 
-use config::Config;
-use fetcher::Fetched;
-use model::{Day, Slot, State, intervals, kyiv_time};
+use svitlo_tray::{
+    config::Config,
+    fetcher::{self, Fetched},
+    model::{Day, Slot, State, intervals, kyiv_time},
+    text, win32,
+};
 
 const USAGE: &str = "Використання: svitlo-tray [прапорець]
   (без прапорця)  іконка в треї та віджет на панелі завдань
   --list          усі доступні регіони та черги
-  --inspect       поточний статус і графік для черги з конфігу";
+  --inspect       поточний статус і графік для черги з конфігу
+  --uninstall     видалити встановлену програму (--quiet: без запитань)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         // Про помилку вже повідомило вікно.
         return if win32::run().is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    if args[0] == "--uninstall" {
+        return win32::uninstall(args.get(1).is_some_and(|arg| arg == "--quiet"));
     }
     win32::attach_parent_console();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {

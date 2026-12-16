@@ -18,7 +18,9 @@ use crate::model::State;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Palette {
     pub text: u32,
-    /// Символ поверх кольорового індикатора.
+    /// Головна кнопка та ввімкнена галочка.
+    pub accent: u32,
+    /// Символ або текст поверх кольорового елемента.
     pub on_accent: u32,
     pub secondary: u32,
     pub background: u32,
@@ -37,6 +39,7 @@ pub struct Palette {
 
 const DARK: Palette = Palette {
     text: 0xFFFFFF,
+    accent: 0x60CDFF,
     on_accent: 0x1B1B1B,
     secondary: 0xC5C5C5,
     background: 0x2B2B2B,
@@ -52,6 +55,7 @@ const DARK: Palette = Palette {
 
 const LIGHT: Palette = Palette {
     text: 0x1B1B1B,
+    accent: 0x005FB8,
     on_accent: 0xFFFFFF,
     secondary: 0x5D5D5D,
     background: 0xF9F9F9,
